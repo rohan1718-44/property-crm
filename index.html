@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A lightweight, browser-based property lead tracker for small real-estate teams.">
+<title>Property Lead Desk</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172033;background:#f4f6fa;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}
+header{background:#102b4e;color:white;padding:22px max(20px,calc((100% - 1180px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header h1{font-size:22px;margin:0}header p{margin:4px 0 0;color:#c9d7e8;font-size:13px}
+main{max-width:1180px;margin:26px auto;padding:0 18px}
+.actions{display:flex;gap:9px;flex-wrap:wrap}.btn{border:0;border-radius:9px;padding:10px 14px;background:#1769aa;color:#fff;font-weight:650;cursor:pointer}.btn.secondary{background:#e5edf6;color:#17395d}.btn.danger{background:#fff0f0;color:#a12626}.btn:hover{filter:brightness(.96)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-bottom:20px}.stat,.panel{background:white;border:1px solid #e2e8f0;border-radius:13px;padding:17px;box-shadow:0 2px 8px #102b4e08}.stat span{display:block;color:#68768a;font-size:13px}.stat strong{font-size:26px;display:block;margin-top:6px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:13px}.toolbar input,.toolbar select{background:white;border:1px solid #d5deea;border-radius:9px;padding:10px 12px;min-width:150px}.toolbar input{flex:1;min-width:220px}
+.table-wrap{overflow:auto;background:white;border:1px solid #e2e8f0;border-radius:13px}table{border-collapse:collapse;width:100%;min-width:850px}th,td{text-align:left;padding:13px 14px;border-bottom:1px solid #edf1f6;font-size:13px}th{color:#64748b;background:#f8fafc;font-weight:700}td strong{display:block;font-size:14px}td small{color:#718096}.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#edf4fc;color:#245681;font-size:11px;font-weight:700}.pill.Closed{background:#e9f8ef;color:#187143}.pill.Lost{background:#fff0f0;color:#a12626}.empty{text-align:center;padding:38px;color:#718096}
+dialog{border:0;border-radius:15px;padding:0;width:min(620px,calc(100% - 24px));box-shadow:0 20px 70px #0b1c3380}dialog::backdrop{background:#0d1b2a88}.modal-head{padding:18px 21px;border-bottom:1px solid #e8edf3;display:flex;justify-content:space-between;align-items:center}.modal-head h2{margin:0;font-size:18px}.form{padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:13px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}.field label{font-size:12px;font-weight:700;color:#526174}.field input,.field select,.field textarea{width:100%;border:1px solid #d5deea;border-radius:8px;padding:10px;background:white}.field textarea{min-height:75px;resize:vertical}.form-foot{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:5px}.note{font-size:12px;color:#69788d;margin:14px 2px}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}.form{grid-template-columns:1fr}.field.full,.form-foot{grid-column:1}.actions{width:100%}header{align-items:flex-start}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Property Lead Desk</h1><p>A simple, local-first lead tracker for small property teams</p></div>
+  <div class="actions"><button class="btn secondary" id="exportBtn">Export CSV</button><button class="btn secondary" id="importBtn">Import CSV</button><button class="btn" id="addBtn">+ Add lead</button><input id="fileInput" type="file" accept=".csv,text/csv" hidden></div>
+</header>
+<main>
+  <section class="stats" aria-label="Lead summary">
+    <div class="stat"><span>Total leads</span><strong id="totalCount">0</strong></div>
+    <div class="stat"><span>New / contacted</span><strong id="activeCount">0</strong></div>
+    <div class="stat"><span>Visits scheduled</span><strong id="visitCount">0</strong></div>
+    <div class="stat"><span>Closed deals</span><strong id="closedCount">0</strong></div>
+  </section>
+  <section class="toolbar">
+    <input id="search" placeholder="Search name, phone, locality or property…" aria-label="Search leads">
+    <select id="statusFilter" aria-label="Filter by status"><option value="">All statuses</option><option>New</option><option>Contacted</option><option>Qualified</option><option>Visit Scheduled</option><option>Negotiation</option><option>Closed</option><option>Lost</option></select>
+    <select id="typeFilter" aria-label="Filter by property type"><option value="">All property types</option><option>Apartment</option><option>Villa</option><option>Plot</option><option>Commercial</option><option>Other</option></select>
+  </section>
+  <section class="table-wrap">
+    <table>
+      <thead><tr><th>Lead</th><th>Requirement</th><th>Budget</th><th>Status</th><th>Next follow-up</th><th>Actions</th></tr></thead>
+      <tbody id="leadRows"></tbody>
+    </table>
+    <div id="emptyState" class="empty">No leads yet. Add a lead to get started.</div>
+  </section>
+  <p class="note">Privacy: this demo stores data only in this browser on this device. It has no login, cloud backup or team sync. Do not enter sensitive personal information. Export a backup regularly.</p>
+</main>
+<dialog id="leadDialog">
+  <div class="modal-head"><h2 id="dialogTitle">Add lead</h2><button class="btn secondary" id="closeDialog" type="button">Close</button></div>
+  <form class="form" id="leadForm">
+    <input type="hidden" id="leadId">
+    <div class="field"><label for="name">Name *</label><input id="name" required maxlength="80"></div>
+    <div class="field"><label for="phone">Phone (optional)</label><input id="phone" maxlength="30" inputmode="tel"></div>
+    <div class="field"><label for="locality">Preferred locality</label><input id="locality" maxlength="80" placeholder="e.g. HSR Layout"></div>
+    <div class="field"><label for="propertyType">Property type</label><select id="propertyType"><option>Apartment</option><option>Villa</option><option>Plot</option><option>Commercial</option><option>Other</option></select></div>
+    <div class="field"><label for="budget">Budget (₹)</label><input id="budget" type="number" min="0" step="1000" placeholder="e.g. 8500000"></div>
+    <div class="field"><label for="status">Status</label><select id="status"><option>New</option><option>Contacted</option><option>Qualified</option><option>Visit Scheduled</option><option>Negotiation</option><option>Closed</option><option>Lost</option></select></div>
+    <div class="field"><label for="followUp">Next follow-up</label><input id="followUp" type="date"></div>
+    <div class="field"><label for="source">Lead source</label><select id="source"><option>Website</option><option>99acres</option><option>Referral</option><option>Google Ads</option><option>Meta Ads</option><option>Walk-in</option><option>Other</option></select></div>
+    <div class="field full"><label for="notes">Notes</label><textarea id="notes" maxlength="1000" placeholder="Requirement, preferred project, visit notes…"></textarea></div>
+    <div class="form-foot"><button type="button" class="btn secondary" id="cancelBtn">Cancel</button><button class="btn" type="submit">Save lead</button></div>
+  </form>
+</dialog>
+<script>
+const STORAGE_KEY = "property-lead-desk-v1";
+const $ = id => document.getElementById(id);
+let leads = loadLeads();
+function loadLeads(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]")}catch{return []}}
+function persist(){localStorage.setItem(STORAGE_KEY,JSON.stringify(leads))}
+function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function money(value){if(!value)return "—";return "₹"+Number(value).toLocaleString("en-IN")}
+function render(){
+ const active=leads.filter(x=>!["Closed","Lost"].includes(x.status));
+ $("totalCount").textContent=leads.length;$("activeCount").textContent=active.length;
+ $("visitCount").textContent=leads.filter(x=>x.status==="Visit Scheduled").length;
+ $("closedCount").textContent=leads.filter(x=>x.status==="Closed").length;
+ const q=$("search").value.trim().toLowerCase(), status=$("statusFilter").value, type=$("typeFilter").value;
+ const filtered=leads.filter(x=>(!status||x.status===status)&&(!type||x.propertyType===type)&&(!q||[x.name,x.phone,x.locality,x.propertyType,x.notes,x.source].join(" ").toLowerCase().includes(q)));
+ $("leadRows").innerHTML=filtered.map(x=>`<tr><td><strong>${esc(x.name)}</strong><small>${esc(x.phone||"No phone")} · ${esc(x.source||"Other")}</small></td><td>${esc(x.propertyType)}<br><small>${esc(x.locality||"Locality not set")}</small></td><td>${money(x.budget)}</td><td><span class="pill ${esc(x.status)}">${esc(x.status)}</span></td><td>${esc(x.followUp||"—")}</td><td><button class="btn secondary" data-edit="${esc(x.id)}">Edit</button> <button class="btn danger" data-delete="${esc(x.id)}">Delete</button></td></tr>`).join("");
+ $("emptyState").style.display=filtered.length?"none":"block";
+}
+function openForm(lead){
+ $("leadForm").reset();$("leadId").value=lead?.id||"";
+ $("dialogTitle").textContent=lead?"Edit lead":"Add lead";
+ for(const key of ["name","phone","locality","propertyType","budget","status","followUp","source","notes"])$(key).value=lead?.[key]??({propertyType:"Apartment",status:"New",source:"Website"}[key]||"");
+ $("leadDialog").showModal();
+}
+$("addBtn").onclick=()=>openForm();$("closeDialog").onclick=$("cancelBtn").onclick=()=>$("leadDialog").close();
+$("leadForm").onsubmit=e=>{e.preventDefault();const id=$("leadId").value||crypto.randomUUID();const item={id};for(const key of ["name","phone","locality","propertyType","budget","status","followUp","source","notes"])item[key]=$(key).value.trim();if(item.budget)item.budget=Number(item.budget);const index=leads.findIndex(x=>x.id===id);if(index>=0)leads[index]=item;else leads.unshift(item);persist();render();$("leadDialog").close()};
+$("leadRows").onclick=e=>{const edit=e.target.dataset.edit,del=e.target.dataset.delete;if(edit){const item=leads.find(x=>x.id===edit);if(item)openForm(item)}if(del&&confirm("Delete this lead? This cannot be undone unless you have a CSV backup.")){leads=leads.filter(x=>x.id!==del);persist();render()}};
+["search","statusFilter","typeFilter"].forEach(id=>$(id).addEventListener("input",render));
+function csvCell(v){return '"'+String(v??"").replace(/"/g,'""')+'"'}
+const columns=["name","phone","locality","propertyType","budget","status","followUp","source","notes"];
+$("exportBtn").onclick=()=>{const csv=[columns.join(","),...leads.map(x=>columns.map(k=>csvCell(x[k])).join(","))].join("\r\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="property-leads.csv";a.click();URL.revokeObjectURL(a.href)};
+$("importBtn").onclick=()=>$("fileInput").click();
+function parseCSV(text){const rows=[];let row=[],cell="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==='"'&&text[i+1]==='"'){cell+='"';i++}else if(c==='"')quoted=false;else cell+=c}else if(c==='"')quoted=true;else if(c===","){row.push(cell);cell=""}else if(c==="\n"){row.push(cell.replace(/\r$/,""));rows.push(row);row=[];cell=""}else cell+=c}if(cell.length||row.length){row.push(cell.replace(/\r$/,""));rows.push(row)}return rows}
+$("fileInput").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const rows=parseCSV(await file.text());const headers=rows.shift().map(x=>x.trim());const imported=rows.filter(r=>r.some(Boolean)).map(r=>{const x={id:crypto.randomUUID()};headers.forEach((h,i)=>{if(columns.includes(h))x[h]=r[i]||""});x.status=x.status||"New";x.propertyType=x.propertyType||"Apartment";return x}).filter(x=>x.name);if(!imported.length)throw new Error("No valid lead rows found. Use a CSV exported from this app.");if(confirm(`Import ${imported.length} leads? They will be added to your existing leads.`)){leads=[...imported,...leads];persist();render();alert("Import complete.")}}catch(err){alert(err.message||"Could not read that CSV.")}e.target.value=""};
+render();
+</script>
+</body>
+</html>
